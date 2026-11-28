@@ -166,6 +166,28 @@ struct OpenCodeServerAddressTests {
     #expect(request.redirectPolicy == .reject)
   }
 
+  @Test("a body-carrying request declares JSON")
+  func requestDeclaresJSONBody() throws {
+    let server = OpenCodeServer(url: "https://host.example", password: "token")
+    let request = try #require(
+      server.request(path: "/api/session", method: "POST", body: Data("{}".utf8))
+    )
+    #expect(request.headers["Content-Type"] == "application/json")
+  }
+
+  @Test("a saved content type is not overwritten by the default")
+  func requestKeepsSavedContentType() throws {
+    let server = OpenCodeServer(
+      url: "https://host.example",
+      password: "token",
+      headers: [.init(name: "Content-Type", value: "application/vnd.synthetic+json")]
+    )
+    let request = try #require(
+      server.request(path: "/api/session", method: "POST", body: Data("{}".utf8))
+    )
+    #expect(request.headers["Content-Type"] == "application/vnd.synthetic+json")
+  }
+
   @Test("a server keeps one identity across an address change")
   func persistenceIDIgnoresOrder() {
     let first = OpenCodeServer(

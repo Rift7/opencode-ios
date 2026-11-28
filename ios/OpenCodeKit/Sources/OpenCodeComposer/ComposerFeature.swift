@@ -356,7 +356,9 @@ public struct ComposerFeature: Sendable {
       switch action {
       case .task:
         guard !state.isRestoring else { return .none }
-        return loadDraft(state: &state)
+        let draft = loadDraft(state: &state)
+        guard state.server != nil else { return draft }
+        return .merge(draft, loadCatalog(state: &state))
 
       case .restoreRetried:
         return loadDraft(state: &state)
@@ -866,7 +868,7 @@ public struct ComposerFeature: Sendable {
         state.contentUpdatedAt = max(state.contentUpdatedAt, date.now())
         haptics.play(.tap)
         let retryID = failed.failure == .definite
-          ? uuid.uuid().uuidString.lowercased()
+          ? ServerID.newMessageID(at: date.now(), entropy: uuid.uuid().uuidString)
           : failed.messageID
         let target = failed.target.isNewSession && !state.target.isNewSession
           ? state.target
@@ -1462,7 +1464,7 @@ public struct ComposerFeature: Sendable {
     guard state.attachments.allSatisfy(\.isReady) else { return nil }
     return ComposerSend(
       target: state.target,
-      messageID: uuid.uuid().uuidString.lowercased(),
+      messageID: ServerID.newMessageID(at: date.now(), entropy: uuid.uuid().uuidString),
       text: text,
       quotes: state.quotes,
       attachments: state.attachments,
@@ -1608,7 +1610,7 @@ public struct ComposerFeature: Sendable {
     else { return .none }
     state.retryDispatch = nil
     var reidentified = retry.send
-    reidentified.messageID = uuid.uuid().uuidString.lowercased()
+    reidentified.messageID = ServerID.newMessageID(at: date.now(), entropy: uuid.uuid().uuidString)
 
     if let created = createdSessionID, state.target.isNewSession {
       let oldKey = state.draftKey

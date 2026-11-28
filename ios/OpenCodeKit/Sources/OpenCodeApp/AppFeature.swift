@@ -883,6 +883,7 @@ public struct AppFeature {
     case formSubmitted
     case savedServerTapped(OpenCodeServer)
     case pastePairingTapped
+    case scanSetupTapped
     case openURL(String)
     case pairingConfirmed(UUID)
     case pairingCancelled
@@ -929,6 +930,7 @@ public struct AppFeature {
   @Dependency(\.networkPath) private var networkPath
   @Dependency(\.pasteboard) private var pasteboard
   @Dependency(\.uuidClient) private var uuid
+  @Dependency(\.dateClient) private var date
   @Dependency(\.composerDrafts) private var composerDrafts
   @Dependency(\.mediaReferences) private var mediaReferences
   @Dependency(\.mediaImages) private var mediaImages
@@ -1234,6 +1236,15 @@ public struct AppFeature {
         }
         return handlePairingText(text, requiresConfirmation: false, state: &state)
 
+      case .scanSetupTapped:
+        state.settings = SettingsFeature.State(
+          isPresented: true,
+          server: state.savedServer,
+          diagnosticsFacts: diagnosticFacts(state),
+          scanOnOpen: true
+        )
+        return .send(.settings(.task))
+
       case .openURL(let text):
         return handlePairingText(text, requiresConfirmation: true, state: &state)
 
@@ -1443,7 +1454,7 @@ public struct AppFeature {
 
       case .home(.delegate(.newSession(let directory))):
         guard let home = state.home else { return .none }
-        let sessionID = uuid.uuid().uuidString.lowercased()
+        let sessionID = ServerID.newSessionID(at: date.now(), entropy: uuid.uuid().uuidString)
         let selection = SessionSelection(
           serverID: home.serverID,
           sessionID: sessionID,
