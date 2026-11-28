@@ -166,6 +166,12 @@ struct ComposerSessionTests {
     )
   }
 
+  private let fixedDate = Date(timeIntervalSince1970: 1_700_000_000)
+
+  private func serverMessageID(_ entropy: String) -> String {
+    ServerID.newMessageID(at: fixedDate, entropy: entropy.uppercased())
+  }
+
   private func makeStore(
     _ state: SessionFeature.State,
     client: OpenCodeClient,
@@ -184,6 +190,7 @@ struct ComposerSessionTests {
       )
       $0.haptics = .testValue
       $0.uuidClient = uuid
+      $0.dateClient = DateClient { self.fixedDate }
       $0.composerDrafts = draftClient
     }
     store.exhaustivity = .off
@@ -314,6 +321,7 @@ struct ComposerSessionTests {
       $0.clock = .testValue
       $0.networkPath = NetworkPathClient(current: { .online }, updates: { AsyncStream { $0.finish() } }, waitUntilAvailable: {})
       $0.haptics = .testValue
+      $0.dateClient = DateClient { self.fixedDate }
       $0.composerDrafts = .live(store: ComposerDraftStore(storage: backend, storageKey: "drafts"))
     }
     store.exhaustivity = .off
@@ -328,6 +336,7 @@ struct ComposerSessionTests {
     let calls = Calls()
     let waitGate = Gate()
     let fixedID = "11111111-1111-4111-8111-111111111111"
+    let messageID = serverMessageID(fixedID)
     let client = client(
       calls: calls,
       getSession: { _, _ in makeRoot() },
@@ -343,10 +352,10 @@ struct ComposerSessionTests {
     #expect(await waitUntilPumping(store) { store.state.root != nil })
     #expect(store.state.root?.id == "new-session-id")
     #expect(store.state.composer.target == .session(id: "new-session-id"))
-    #expect(store.state.transcripts["new-session-id"]?.items.contains { $0.id == fixedID } == true)
+    #expect(store.state.transcripts["new-session-id"]?.items.contains { $0.id == messageID } == true)
     #expect(calls.created.count == 1)
     #expect(calls.prompts.all.count == 1)
-    #expect(calls.prompts.all.first?.1.id == fixedID)
+    #expect(calls.prompts.all.first?.1.id == messageID)
     #expect(calls.prompts.all.first?.1.text == "First message")
 
     await store.send(.composer(.sendTapped))
@@ -405,6 +414,7 @@ struct ComposerSessionTests {
   func ambiguousUnreadableIsUnverified() async {
     let calls = Calls()
     let fixedID = "44444444-4444-4444-8444-444444444444"
+    let messageID = serverMessageID(fixedID)
     let client = client(
       calls: calls,
       getSession: { _, _ in makeRoot() },
@@ -425,14 +435,15 @@ struct ComposerSessionTests {
     #expect(store.state.composer.draft.isEmpty)
     #expect(store.state.composer.failedSends.count == 1)
     #expect(store.state.composer.failedSends.first?.failure == .ambiguous)
-    #expect(store.state.composer.failedSends.first?.messageID == fixedID)
+    #expect(store.state.composer.failedSends.first?.messageID == messageID)
     #expect(store.state.composer.failedSends.first?.text == "Maybe")
   }
 
   @Test("a retry after a confirmed absence mints a new message id")
   func retryUsesNewMessageID() async {
     let calls = Calls()
-    let newID = "55555555-5555-4555-8555-555555555555"
+    let entropyID = "55555555-5555-4555-8555-555555555555"
+    let newID = serverMessageID(entropyID)
     let client = client(
       calls: calls,
       getSession: { _, _ in makeRoot() },
@@ -454,7 +465,7 @@ struct ComposerSessionTests {
     let store = makeStore(
       initial,
       client: client,
-      uuid: UuidClient { UUID(uuidString: newID)! }
+      uuid: UuidClient { UUID(uuidString: entropyID)! }
     )
     await store.send(.composer(.retryFailed(messageID: "old-id")))
     await settle(store)
@@ -488,7 +499,8 @@ struct ComposerSessionTests {
       ),
       for: key
     )
-    let newID = "66666666-6666-4666-8666-666666666666"
+    let entropyID = "66666666-6666-4666-8666-666666666666"
+    let newID = serverMessageID(entropyID)
     let calls = Calls()
     let client = client(
       calls: calls,
@@ -500,7 +512,7 @@ struct ComposerSessionTests {
     let store = makeStore(
       state(),
       client: client,
-      uuid: UuidClient { UUID(uuidString: newID)! },
+      uuid: UuidClient { UUID(uuidString: entropyID)! },
       draftClient: .live(store: draftStore)
     )
 
@@ -543,7 +555,8 @@ struct ComposerSessionTests {
       ),
       for: key
     )
-    let newID = "77777777-7777-4777-8777-777777777777"
+    let entropyID = "77777777-7777-4777-8777-777777777777"
+    let newID = serverMessageID(entropyID)
     let firstCalls = Calls()
     let gate = Gate()
     let firstClient = client(
@@ -554,7 +567,7 @@ struct ComposerSessionTests {
     let firstStore = makeStore(
       state(),
       client: firstClient,
-      uuid: UuidClient { UUID(uuidString: newID)! },
+      uuid: UuidClient { UUID(uuidString: entropyID)! },
       draftClient: .live(store: draftStore)
     )
 
@@ -628,14 +641,15 @@ struct ComposerSessionTests {
       ),
       key: key
     )
-    let newID = "99999999-9999-4999-8999-999999999999"
+    let entropyID = "99999999-9999-4999-8999-999999999999"
+    let newID = serverMessageID(entropyID)
     await recorder.reject(outboundID: newID)
     let calls = Calls()
     let client = client(calls: calls, getSession: { _, _ in makeRoot() })
     let store = makeStore(
       state(),
       client: client,
-      uuid: UuidClient { UUID(uuidString: newID)! },
+      uuid: UuidClient { UUID(uuidString: entropyID)! },
       draftClient: self.client(recorder)
     )
 
@@ -671,7 +685,8 @@ struct ComposerSessionTests {
       ),
       key: key
     )
-    let newID = "88888888-8888-4888-8888-888888888888"
+    let entropyID = "88888888-8888-4888-8888-888888888888"
+    let newID = serverMessageID(entropyID)
     await recorder.reject(outboundID: newID)
     let calls = Calls()
     let client = client(
@@ -683,7 +698,7 @@ struct ComposerSessionTests {
     let store = makeStore(
       state(),
       client: client,
-      uuid: UuidClient { UUID(uuidString: newID)! },
+      uuid: UuidClient { UUID(uuidString: entropyID)! },
       draftClient: self.client(recorder)
     )
 
@@ -1025,7 +1040,8 @@ struct ComposerSessionTests {
       for: key
     )
     let calls = Calls()
-    let newID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+    let entropyID = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee"
+    let newID = serverMessageID(entropyID)
     let client = client(
       calls: calls,
       getSession: { _, _ in makeRoot() },
@@ -1035,7 +1051,7 @@ struct ComposerSessionTests {
     let store = makeStore(
       state(),
       client: client,
-      uuid: UuidClient { UUID(uuidString: newID)! },
+      uuid: UuidClient { UUID(uuidString: entropyID)! },
       draftClient: .live(store: draftStore)
     )
     await store.send(.composer(.task))

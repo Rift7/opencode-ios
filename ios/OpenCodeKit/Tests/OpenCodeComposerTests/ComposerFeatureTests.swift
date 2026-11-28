@@ -53,6 +53,12 @@ struct ComposerFeatureTests {
     )
   }
 
+  private let fixedDate = Date(timeIntervalSince1970: 1_700_000_000)
+
+  private func serverMessageID(_ entropy: String) -> String {
+    ServerID.newMessageID(at: fixedDate, entropy: entropy)
+  }
+
   private func makeStore(
     state: ComposerFeature.State,
     backend: DraftBackend,
@@ -214,7 +220,7 @@ struct ComposerFeatureTests {
     await store.send(.task)
     await settle(store)
     await store.send(.textChanged("Hello"))
-    let expectedID = fixedID
+    let expectedID = serverMessageID(fixedID)
     await store.send(.sendTapped)
     await store.receive(
       .delegate(
@@ -257,6 +263,7 @@ struct ComposerFeatureTests {
   func unverifiedSend() async {
     let backend = DraftBackend()
     let fixedID = "55555555-5555-4555-8555-555555555555"
+    let messageID = serverMessageID(fixedID)
     let store = makeStore(
       state: state(),
       backend: backend,
@@ -267,15 +274,15 @@ struct ComposerFeatureTests {
     await store.send(.textChanged("Maybe"))
     await store.send(.sendTapped)
     await store.skipReceivedActions(strict: false)
-    await store.send(.sendUnverified(messageID: fixedID))
+    await store.send(.sendUnverified(messageID: messageID))
     #expect(!store.state.isSending)
     #expect(store.state.draft.isEmpty)
     #expect(store.state.problem == .couldNotVerifySend)
     #expect(store.state.failedSends.count == 1)
     #expect(store.state.failedSends.first?.failure == .ambiguous)
     #expect(store.state.failedSends.first?.text == "Maybe")
-    #expect(store.state.failedSends.first?.messageID == fixedID)
-    await store.send(.editFailed(messageID: fixedID))
+    #expect(store.state.failedSends.first?.messageID == messageID)
+    await store.send(.editFailed(messageID: messageID))
     #expect(store.state.draft.isEmpty)
     #expect(store.state.failedSends.count == 1)
   }
@@ -290,7 +297,7 @@ struct ComposerFeatureTests {
     await store.send(.textChanged("Keep this"))
     await store.send(.sendTapped)
     await store.skipReceivedActions(strict: false)
-    await store.send(.sendFailed(messageID: fixedID, failure: .definite))
+    await store.send(.sendFailed(messageID: serverMessageID(fixedID), failure: .definite))
     #expect(store.state.draft == "Keep this")
     #expect(store.state.problem == .couldNotSend)
     #expect(store.state.failedSends.isEmpty)
@@ -307,10 +314,10 @@ struct ComposerFeatureTests {
     await store.send(.sendTapped)
     await store.skipReceivedActions(strict: false)
     await store.send(.textChanged("New"))
-    await store.send(.sendFailed(messageID: fixedID, failure: .definite))
+    await store.send(.sendFailed(messageID: serverMessageID(fixedID), failure: .definite))
     #expect(store.state.draft == "New")
     #expect(store.state.failedSends.count == 1)
-    await store.send(.editFailed(messageID: fixedID))
+    await store.send(.editFailed(messageID: serverMessageID(fixedID)))
     #expect(store.state.draft == "Old\n\nNew")
   }
 
@@ -405,7 +412,7 @@ struct ComposerFeatureTests {
     await settle(reopened)
     #expect(reopened.state.draft.isEmpty)
     #expect(reopened.state.failedSends.count == 1)
-    #expect(reopened.state.failedSends.first?.messageID == fixedID)
+    #expect(reopened.state.failedSends.first?.messageID == serverMessageID(fixedID))
     #expect(reopened.state.failedSends.first?.text == "Survive this")
     #expect(reopened.state.failedSends.first?.failure == .ambiguous)
     let stored = await draftStore.load(state().draftKey)
@@ -496,7 +503,7 @@ struct ComposerFeatureTests {
     let quoteID = store.state.quotes[0].id
     await store.send(.quoteCommentChanged(id: quoteID, comment: "my note"))
     #expect(store.state.draft == "Explain this")
-    let expectedID = fixedID
+    let expectedID = serverMessageID(fixedID)
     await store.send(.sendTapped)
     await store.receive(
       .delegate(

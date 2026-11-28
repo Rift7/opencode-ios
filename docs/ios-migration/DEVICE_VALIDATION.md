@@ -56,7 +56,7 @@ the OS mismatch is recorded rather than hidden.
 | Device share-sheet presentation | 1 | sheet presented; the automated query could not see the system share-sheet process |
 | Device performance traces | 6 | 6 passed |
 | Device final affected suite after the fix | 12 | 12 passed |
-| Host package suite | 630 | 630 passed on a clean full run of the follow-up code (626 at the initial device run; setup-scan, agent-prefetch and read-receipt tests added) |
+| Host package suite | 634 | 634 passed on a clean full run of the follow-up code (626 at the initial device run; setup-scan, agent-prefetch, read-receipt, content-type and server-ID tests added) |
 
 The three grouped-run failures were reproduced in isolation with two iterations each and passed
 6/6:
@@ -184,13 +184,15 @@ the checklist rows above.
   are reused. Covered by `LaunchSmokeTests.testSetupScanShowsConfirmationWithoutRedeeming` and
   `SettingsFeatureTests.setupScanStartsOnOpen`; both passed on the device. The initial screen did
   not contact a server before confirmation.
-- **“Couldn’t send message.” on an existing real-server session.** The observed screen was already
-  showing a stopped/aborted run with one queued message; the app left the typed text in the
-  composer. It was later reproduced on a **new** real-server session with the owner-authorized
-  DeepSeek V4.1 Flash and the Build agent: the app showed the same generic definite failure. One
-  synthetic paid prompt was sent with that authorization; no further prompts were sent. The app does
-  not expose the HTTP status behind the generic copy, so the server response/server log is still
-  needed. It is an open product/server question, not a checklist pass or a validation fix.
+- **“Couldn’t send message.” — fixed.** The observed screen was a session with a stopped/aborted
+  run and a queued message, but the failure reproduced on a new real-server session with both a free
+  model and the owner-authorized DeepSeek V4.1 Flash. A temporary status probe showed
+  `session create: HTTP 415`, then `HTTP 400` after the content type was added. Root causes: JSON
+  POSTs carried no `Content-Type`, and client-made session/message IDs were raw UUIDs instead of the
+  server's `ses_`/`msg_` shape. The shared request builder now declares JSON and the port uses
+  server-shaped IDs. A free-model real-server send then created the session, posted the prompt and
+  showed the assistant reply; the generic error is gone. One authorized DeepSeek prompt was used
+  during diagnosis; the verification send used a free-tier model.
 - **Layered transcript text.** The observed frame showed a code block at a scrolled position under
   the translucent navigation bar, which can look doubled. It was not reproduced with synthetic
   content and is not classified as a defect without a reproducible case; a screenshot after

@@ -54,9 +54,10 @@ device pass.
   agent/model is adopted, so the chip shows the session agent before the picker opens (D-110).
 - **Read receipt:** opening an already-viewed session no longer sends a view receipt, so a late
   rejection cannot show “Couldn’t mark … as read.” Device-verified on an already-read real session.
-- **Send failure (open):** “Couldn’t send message.” reproduced on a new real-server session with the
-  owner-authorized DeepSeek V4.1 Flash/Build combination; the app hides the HTTP status, so the server
-  response/log is still needed. No speculative send change was made.
+- **Send failure (fixed):** “Couldn’t send message.” was caused by JSON POSTs missing
+  `Content-Type` (415 on session create) and raw UUID session/message IDs (400). The shared request
+  builder now declares JSON and the port uses the server's `ses_`/`msg_` IDs; a free-model real-server
+  send creates the session, posts and receives the reply.
 - **Return Sends** is a preference (default off). Plain Return sends only when it is enabled;
   Shift+Return always inserts a newline. The older wording that plain Return always sends is stale.
 - The unreachable copy depends on the failure: a refused port shows “Couldn’t reach the OpenCode

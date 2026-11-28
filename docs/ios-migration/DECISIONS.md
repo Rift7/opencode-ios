@@ -1367,3 +1367,17 @@ surface a late receipt failure.
   `HomeFeatureTests.alreadyReadSessionSkipsReceipt`; real-server device checks showed the Build chip
   before opening the picker and no read error on leaving an already-read session.
 - See `DEVICE_VALIDATION.md` owner follow-ups.
+
+### D-111 JSON bodies declare their type and client IDs use the server shape
+Every request that carries a JSON body now gets `Content-Type: application/json` from the shared
+`OpenCodeServer.request` builder unless a saved header already sets a type. A real server correctly
+rejected the previous bodies with 415; the permissive fixture had hidden it. New sessions and
+messages also use the server's identifier shape (`ses_` descending, `msg_` ascending: prefix, 12 hex
+time characters and 14 letters/digits). Raw UUIDs were rejected with 400 on session create. Local UI
+identities remain `UuidClient` values.
+
+- Gate: `ServerAddressTests.requestDeclaresJSONBody`/`requestKeepsSavedContentType`,
+  `ServerIDTests.shapes`/`ordering`, updated composer/session ID expectations; a free-tier
+  real-server send created the session, posted the prompt and received the assistant reply.
+- The status probe used during diagnosis wrote only route feature names and typed status/transport
+  summaries; it was removed before commit.

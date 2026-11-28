@@ -252,10 +252,16 @@ public struct OpenCodeServer: Sendable, Equatable, Codable {
     redirectPolicy: HTTPRedirectPolicy = .followSameOrigin
   ) -> HTTPRequest? {
     guard let url = endpoint(path: path, query: query) else { return nil }
+    var headers = wireHeaders.filter { $0.key != "Authorization" }
+    if body != nil,
+      !headers.keys.contains(where: { $0.caseInsensitiveCompare("Content-Type") == .orderedSame })
+    {
+      headers["Content-Type"] = "application/json"
+    }
     return HTTPRequest(
       url: url,
       method: method,
-      headers: wireHeaders.filter { $0.key != "Authorization" },
+      headers: headers,
       authorization: basicAuthorization,
       body: body,
       timeout: timeout,

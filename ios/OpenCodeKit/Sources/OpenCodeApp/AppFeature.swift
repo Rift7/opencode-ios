@@ -930,6 +930,7 @@ public struct AppFeature {
   @Dependency(\.networkPath) private var networkPath
   @Dependency(\.pasteboard) private var pasteboard
   @Dependency(\.uuidClient) private var uuid
+  @Dependency(\.dateClient) private var date
   @Dependency(\.composerDrafts) private var composerDrafts
   @Dependency(\.mediaReferences) private var mediaReferences
   @Dependency(\.mediaImages) private var mediaImages
@@ -1453,7 +1454,7 @@ public struct AppFeature {
 
       case .home(.delegate(.newSession(let directory))):
         guard let home = state.home else { return .none }
-        let sessionID = uuid.uuid().uuidString.lowercased()
+        let sessionID = ServerID.newSessionID(at: date.now(), entropy: uuid.uuid().uuidString)
         let selection = SessionSelection(
           serverID: home.serverID,
           sessionID: sessionID,
